@@ -1,0 +1,6 @@
+{
+  "name": "Zonal Admin Dashboard",
+  "description": "Administrative dashboard for BLW SA ZONE I including Church Registry, Report Submissions, Soul Winning Tracker, and Finance Portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
