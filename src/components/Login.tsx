@@ -16,29 +16,29 @@ export default function Login({ onLogin }: LoginProps) {
   // Default demo accounts
   const demoAccounts = [
     {
-      label: 'Zonal Representative (Super Admin)',
-      email: 'admin@malawizone.org',
+      label: 'H.E Zonal Secretary (Super Admin)',
+      email: 'admin@blwsazonei.org',
       password: 'password123',
-      role: 'Zonal Representative',
-      name: 'Pastor David Banda',
+      role: 'Zonal Secretary',
+      name: 'Pastor Zvikomborero Kaseke',
       desc: 'Full access to registry, finance, settings & users',
       color: 'border-yellow-400 text-[#001e40] bg-yellow-50/50'
     },
     {
-      label: 'Group Pastor (Regional Coordinator)',
-      email: 'pastor@malawizone.org',
+      label: 'Group Pastor',
+      email: 'pastor@blwsazonezonei.org',
       password: 'password123',
       role: 'Group Pastor',
-      name: 'Pastor Sarah Phiri',
+      name: 'Pastor Azariah',
       desc: 'Access to dashboard, registry and soul logs',
       color: 'border-[#003366] text-[#003366] bg-blue-50/30'
     },
     {
       label: 'Cell Leader (Basic Submitter)',
-      email: 'leader@malawizone.org',
+      email: 'leader@blwsazonei.org',
       password: 'password123',
-      role: 'Zonal Cell Leader',
-      name: 'Leader Hope Kawonga',
+      role: 'Zonal Cell Leader Manager',
+      name: 'Pastor Sylvester Kumpolota',
       desc: 'Can submit reports/souls only; restricted settings & finance',
       color: 'border-emerald-400 text-emerald-800 bg-emerald-50/30'
     }
@@ -100,15 +100,19 @@ export default function Login({ onLogin }: LoginProps) {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-[#c3c6d1] overflow-hidden"
+        className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-[#c3c6d1] overflow-hidden"
       >
-        <div className="bg-[#001e40] py-8 px-6 text-center space-y-2">
-          <div className="w-12 h-12 bg-[#fcd400] text-[#001e40] rounded-xl mx-auto flex items-center justify-center font-black shadow-md">
-            <Shield size={24} />
+        <div className="py-8 px-6 text-center space-y-4">
+          <div className="flex justify-center mb-6">
+            <img 
+              src="/logo.jpg" 
+              alt="BLW SA Zone I Logo" 
+              className="w-24 h-24 object-contain rounded-full shadow-md"
+            />
           </div>
-          <h1 className="text-xl md:text-2xl font-extrabold text-white tracking-tight">BLW Malawi Zonal Registry</h1>
-          <p className="text-xs text-white/70 max-w-xs mx-auto">
-            Authorized portal for Malawi University cell registrations & kingdom reporting.
+          <h1 className="text-2xl font-extrabold text-[#001e40] tracking-tight">BLW SA ZONE I</h1>
+          <p className="text-sm text-[#737780] max-w-xs mx-auto">
+            Welcome! Please enter your details.
           </p>
         </div>
 
@@ -178,7 +182,7 @@ export default function Login({ onLogin }: LoginProps) {
           {/* Easy demo role quickselect section */}
           <div className="border-t border-[#c3c6d1]/40 pt-5 space-y-3">
             <h3 className="font-bold text-[#43474f] text-[10px] uppercase tracking-wider text-center">
-              Quick Select Evaluator Roles
+              USE THESE DEMO ACCOUNTS
             </h3>
             <div className="grid grid-cols-1 gap-2.5">
               {demoAccounts.map((acc, index) => (
@@ -206,8 +210,8 @@ export default function Login({ onLogin }: LoginProps) {
       </motion.div>
 
       <p className="text-[10px] text-[#737780] tracking-wide mt-6 text-center font-medium leading-normal">
-        LoveWorld Nation Center • Malawi Campus Ministry Zonal Headquarters<br />
-        Protected by standard demo credentials guidelines
+        LoveWorld Kingdom • Malawi Campus Ministry<br />
+      
       </p>
     </div>
   );

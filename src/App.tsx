@@ -1,13 +1,23 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ViewType, Church, Pastor, FinanceEntry, ReportSubmission, SoulWinningRecord, ActivityLog } from './types';
 import { 
-  INITIAL_CHURCHES, 
-  INITIAL_PASTORS,
-  INITIAL_FINANCES, 
-  INITIAL_SUBMISSIONS, 
-  INITIAL_SOUL_WINNING, 
-  INITIAL_LOGS 
-} from './mockData';
+  fetchChurches,
+  fetchPastors,
+  fetchFinances,
+  fetchSubmissions,
+  fetchSoulWinning,
+  fetchActivityLogs,
+  addChurch,
+  updateChurch,
+  deleteChurch,
+  addPastor,
+  updatePastor,
+  deletePastor,
+  addFinance,
+  addSubmission,
+  addSoulWinning,
+  addActivityLog,
+} from './lib/supabaseQueries';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Dashboard from './components/Dashboard';
@@ -47,6 +57,50 @@ export default function App() {
   // Search input state
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Data loading states
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Primary Supabase data states
+  const [churches, setChurches] = useState<Church[]>([]);
+  const [pastors, setPastors] = useState<Pastor[]>([]);
+  const [finances, setFinances] = useState<FinanceEntry[]>([]);
+  const [submissions, setSubmissions] = useState<ReportSubmission[]>([]);
+  const [soulWinning, setSoulWinning] = useState<SoulWinningRecord[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+
+  // Load data from Supabase on mount
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        setLoading(true);
+        const [churchesData, pastorsData, financesData, submissionsData, soulWinningData, logsData] = await Promise.all([
+          fetchChurches(),
+          fetchPastors(),
+          fetchFinances(),
+          fetchSubmissions(),
+          fetchSoulWinning(),
+          fetchActivityLogs(),
+        ]);
+        
+        setChurches(churchesData);
+        setPastors(pastorsData);
+        setFinances(financesData);
+        setSubmissions(submissionsData);
+        setSoulWinning(soulWinningData);
+        setActivityLogs(logsData);
+        setError(null);
+      } catch (err) {
+        console.error('Error loading data from Supabase:', err);
+        setError('Failed to load data. Please refresh the page.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, []);
+
   // Authentication Handlers
   const handleLogin = (user: { name: string; role: string; email: string }) => {
     setCurrentUser(user);
@@ -60,13 +114,74 @@ export default function App() {
     setActiveView('dashboard');
   };
 
-  // Primary mock data hook states for real interactive updates!
-  const [churches, setChurches] = useState<Church[]>(INITIAL_CHURCHES);
-  const [pastors, setPastors] = useState<Pastor[]>(INITIAL_PASTORS);
-  const [finances, setFinances] = useState<FinanceEntry[]>(INITIAL_FINANCES);
-  const [submissions, setSubmissions] = useState<ReportSubmission[]>(INITIAL_SUBMISSIONS);
-  const [soulWinning, setSoulWinning] = useState<SoulWinningRecord[]>(INITIAL_SOUL_WINNING);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(INITIAL_LOGS);
+  // State modifiers for interactive operations
+  const handleAddChurch = async (newCh: Omit<Church, 'id' | 'soulsWon'>) => {
+    try {
+      const freshChurch = await addChurch({
+        ...newCh,
+        soulsWon: 0,
+      });
+      setChurches([freshChurch, ...churches]);
+
+      // Add activity log
+      const actionLog: ActivityLog = {
+        id: Date.now().toString(),
+        title: `${freshChurch.name} Registered`,
+        description: `Newly commissioned in region ${freshChurch.location}, led by ${freshChurch.pastor}.`,
+        time: 'Just now',
+        type: 'success',
+      };
+      await addActivityLog(actionLog);
+      setActivityLogs([actionLog, ...activityLogs]);
+    } catch (err) {
+      console.error('Error adding church:', err);
+      setError('Failed to add church. Please try again.');
+    }
+  };
+
+  const handleUpdateChurch = async (updated: Church) => {
+    try {
+      await updateChurch(updated.id, updated);
+      setChurches(churches.map((c) => (c.id === updated.id ? updated : c)));
+
+      // Add activity log
+      const actionLog: ActivityLog = {
+        id: Date.now().toString(),
+        title: `${updated.name} Updated`,
+        description: `Church record status: ${updated.status} (${updated.location})`,
+        time: 'Just now',
+        type: 'update',
+      };
+      await addActivityLog(actionLog);
+      setActivityLogs([actionLog, ...activityLogs]);
+    } catch (err) {
+      console.error('Error updating church:', err);
+      setError('Failed to update church. Please try again.');
+    }
+  };
+
+  const handleDeleteChurch = async (id: string) => {
+    try {
+      const church = churches.find((c) => c.id === id);
+      await deleteChurch(id);
+      setChurches(churches.filter((c) => c.id !== id));
+
+      if (church) {
+        const actionLog: ActivityLog = {
+          id: Date.now().toString(),
+          title: `${church.name} Removed`,
+          description: `Church record deleted from database`,
+          time: 'Just now',
+          type: 'alert',
+        };
+        await addActivityLog(actionLog);
+        setActivityLogs([actionLog, ...activityLogs]);
+      }
+    } catch (err) {
+      console.error('Error deleting church:', err);
+      setError('Failed to delete church. Please try again.');
+    }
+  };
 
   // New Church Modal trigger
   const [isAddChurchModalOpen, setIsAddChurchModalOpen] = useState(false);
@@ -74,88 +189,68 @@ export default function App() {
   // Selected Church Details Modal
   const [selectedChurch, setSelectedChurch] = useState<Church | null>(null);
 
-  // State modifiers for interactive operations
-  const handleAddChurch = (newCh: Omit<Church, 'id' | 'soulsWon'>) => {
-    const freshChurch: Church = {
-      ...newCh,
-      id: (churches.length + 1).toString(),
-      soulsWon: 0,
-    };
-    setChurches([freshChurch, ...churches]);
-
-    // Prepend activity log entry
-    const actionLog: ActivityLog = {
-      id: Date.now().toString(),
-      title: `${freshChurch.name} Registered`,
-      description: `Newly commissioned in region ${freshChurch.location}, led by ${freshChurch.pastor}.`,
-      time: 'Just now',
-      type: 'success',
-    };
-    setActivityLogs([actionLog, ...activityLogs]);
-  };
-
-  const handleUpdateChurch = (updated: Church) => {
-    setChurches(churches.map((c) => (c.id === updated.id ? updated : c)));
-
-    // Prepend activity log entry
-    const actionLog: ActivityLog = {
-      id: Date.now().toString(),
-      title: `${updated.name} Updated`,
-      description: `Church record status: ${updated.status} (${updated.location})`,
-      time: 'Just now',
-      type: 'update',
-    };
-    setActivityLogs([actionLog, ...activityLogs]);
-  };
-
-  const handleSubmitReport = (newRep: Omit<ReportSubmission, 'id' | 'submissionDate'>) => {
-    const committed: ReportSubmission = {
-      ...newRep,
-      id: (submissions.length + 1).toString(),
-      submissionDate: new Date().toISOString().split('T')[0],
-    };
-    setSubmissions([committed, ...submissions]);
-
-    // Update global activity feed logs
-    const actionLog: ActivityLog = {
-      id: Date.now().toString(),
-      title: `New Report: ${committed.reportType}`,
-      description: `Attendance count: ${committed.attendance}, Souls: ${committed.newSouls}`,
-      time: 'Just now',
-      type: 'achievement',
-    };
-    setActivityLogs([actionLog, ...activityLogs]);
-
-    // Also update soul winning count for a matching name if found
-    if (committed.newSouls > 0) {
-      const soulRec: SoulWinningRecord = {
-        id: Date.now().toString(),
-        churchName: 'Zonal Outreach Unit',
-        soulsWon: committed.newSouls,
-        outreachType: committed.reportType,
-        date: committed.submissionDate,
-        status: 'Pending',
+  const handleSubmitReport = async (newRep: Omit<ReportSubmission, 'id' | 'submissionDate'>) => {
+    try {
+      const committed: ReportSubmission = {
+        ...newRep,
+        id: '',
+        submissionDate: new Date().toISOString().split('T')[0],
       };
-      setSoulWinning([soulRec, ...soulWinning]);
+      const result = await addSubmission(committed);
+      setSubmissions([result, ...submissions]);
+
+      // Update global activity feed logs
+      const actionLog: ActivityLog = {
+        id: Date.now().toString(),
+        title: `New Report: ${result.reportType}`,
+        description: `Attendance count: ${result.attendance}, Souls: ${result.newSouls}`,
+        time: 'Just now',
+        type: 'achievement',
+      };
+      await addActivityLog(actionLog);
+      setActivityLogs([actionLog, ...activityLogs]);
+
+      // Also update soul winning count for a matching name if found
+      if (result.newSouls > 0) {
+        const soulRec: SoulWinningRecord = {
+          id: '',
+          churchName: 'Zonal Outreach Unit',
+          soulsWon: result.newSouls,
+          outreachType: result.reportType,
+          date: result.submissionDate,
+          status: 'Pending',
+        };
+        const soulResult = await addSoulWinning(soulRec);
+        setSoulWinning([soulResult, ...soulWinning]);
+      }
+    } catch (err) {
+      console.error('Error submitting report:', err);
+      setError('Failed to submit report. Please try again.');
     }
   };
 
-  const handleSubmitFinance = (newFin: Omit<FinanceEntry, 'id'>) => {
-    const committed: FinanceEntry = {
-      ...newFin,
-      id: (finances.length + 1).toString(),
-    };
-    setFinances([committed, ...finances]);
+  const handleSubmitFinance = async (newFin: Omit<FinanceEntry, 'id'>) => {
+    try {
+      const committed = await addFinance({
+        ...newFin,
+        id: '',
+      });
+      setFinances([committed, ...finances]);
 
-    // Prepend activity log
-    const actionLog: ActivityLog = {
-      id: Date.now().toString(),
-      title: `Financial Seed Registered`,
-      description: `Remittance received for category '${committed.category}'`,
-      time: 'Just now',
-      type: 'success',
-    };
-    setActivityLogs([actionLog, ...activityLogs]);
+      // Prepend activity log
+      const actionLog: ActivityLog = {
+        id: Date.now().toString(),
+        title: `Financial Seed Registered`,
+        description: `Remittance received for category '${committed.category}'`,
+        time: 'Just now',
+        type: 'success',
+      };
+      await addActivityLog(actionLog);
+      setActivityLogs([actionLog, ...activityLogs]);
+    } catch (err) {
+      console.error('Error submitting finance:', err);
+      setError('Failed to submit finance record. Please try again.');
+    }
   };
 
   const handleVerifySoulRecord = (id: string) => {
@@ -181,14 +276,15 @@ export default function App() {
     }
   };
 
-  const handleBatchVerifyAll = () => {
+  const handleBatchVerifyAll = async () => {
     const pendingCount = soulWinning.filter((r) => r.status === 'Pending').length;
     if (pendingCount === 0) {
       alert('All soul-winning records are already verified.');
       return;
     }
 
-    setSoulWinning(soulWinning.map((rec) => ({ ...rec, status: 'Verified' })));
+    const updatedRecords = soulWinning.map((rec) => ({ ...rec, status: 'Verified' as const }));
+    setSoulWinning(updatedRecords);
     alert(`Successfully bulk-verified all ${pendingCount} pending outreach records!`);
 
     const actionLog: ActivityLog = {
@@ -198,54 +294,79 @@ export default function App() {
       time: 'Just now',
       type: 'achievement',
     };
-    setActivityLogs([actionLog, ...activityLogs]);
+    try {
+      await addActivityLog(actionLog);
+      setActivityLogs([actionLog, ...activityLogs]);
+    } catch (err) {
+      console.error('Error adding activity log:', err);
+    }
   };
 
-  const handleAddPastor = (newPastor: Omit<Pastor, 'id'>) => {
-    const freshPastor: Pastor = {
-      ...newPastor,
-      id: (pastors.length + 1).toString(),
-    };
-    setPastors([freshPastor, ...pastors]);
+  const handleAddPastor = async (newPastor: Omit<Pastor, 'id'>) => {
+    try {
+      const freshPastor = await addPastor({
+        ...newPastor,
+        id: '',
+      });
+      setPastors([freshPastor, ...pastors]);
 
-    // Prepend activity log entry
-    const actionLog: ActivityLog = {
-      id: Date.now().toString(),
-      title: `${freshPastor.name} Added to Database`,
-      description: `New pastor record created: ${freshPastor.title}`,
-      time: 'Just now',
-      type: 'success',
-    };
-    setActivityLogs([actionLog, ...activityLogs]);
-  };
-
-  const handleUpdatePastor = (updated: Pastor) => {
-    setPastors(pastors.map((p) => (p.id === updated.id ? updated : p)));
-
-    // Prepend activity log entry
-    const actionLog: ActivityLog = {
-      id: Date.now().toString(),
-      title: `${updated.name} Updated`,
-      description: `Pastor record status: ${updated.status}`,
-      time: 'Just now',
-      type: 'update',
-    };
-    setActivityLogs([actionLog, ...activityLogs]);
-  };
-
-  const handleDeletePastor = (id: string) => {
-    const pastor = pastors.find((p) => p.id === id);
-    setPastors(pastors.filter((p) => p.id !== id));
-
-    if (pastor) {
+      // Prepend activity log entry
       const actionLog: ActivityLog = {
         id: Date.now().toString(),
-        title: `${pastor.name} Removed`,
-        description: `Pastor record deleted from database`,
+        title: `${freshPastor.name} Added to Database`,
+        description: `New pastor record created: ${freshPastor.title}`,
         time: 'Just now',
-        type: 'alert',
+        type: 'success',
       };
+      await addActivityLog(actionLog);
       setActivityLogs([actionLog, ...activityLogs]);
+    } catch (err) {
+      console.error('Error adding pastor:', err);
+      setError('Failed to add pastor. Please try again.');
+    }
+  };
+
+  const handleUpdatePastor = async (updated: Pastor) => {
+    try {
+      await updatePastor(updated.id, updated);
+      setPastors(pastors.map((p) => (p.id === updated.id ? updated : p)));
+
+      // Prepend activity log entry
+      const actionLog: ActivityLog = {
+        id: Date.now().toString(),
+        title: `${updated.name} Updated`,
+        description: `Pastor record status: ${updated.status}`,
+        time: 'Just now',
+        type: 'update',
+      };
+      await addActivityLog(actionLog);
+      setActivityLogs([actionLog, ...activityLogs]);
+    } catch (err) {
+      console.error('Error updating pastor:', err);
+      setError('Failed to update pastor. Please try again.');
+    }
+  };
+
+  const handleDeletePastor = async (id: string) => {
+    try {
+      const pastor = pastors.find((p) => p.id === id);
+      await deletePastor(id);
+      setPastors(pastors.filter((p) => p.id !== id));
+
+      if (pastor) {
+        const actionLog: ActivityLog = {
+          id: Date.now().toString(),
+          title: `${pastor.name} Removed`,
+          description: `Pastor record deleted from database`,
+          time: 'Just now',
+          type: 'alert',
+        };
+        await addActivityLog(actionLog);
+        setActivityLogs([actionLog, ...activityLogs]);
+      }
+    } catch (err) {
+      console.error('Error deleting pastor:', err);
+      setError('Failed to delete pastor. Please try again.');
     }
   };
 
